@@ -12223,3 +12223,97 @@ msgstr "xAPI Esup-Pod"
 #~ msgid "You cannot access this playlist because it is private."
 #~ msgstr ""
 #~ "Vous ne pouvez pas accéder à cette liste de lecture car elle est privée."
+#: pod/video/views.py
+#, python-format
+msgid "In %(deadline)s day:"
+msgid_plural "In %(deadline)s days:"
+msgstr[0] "Dans %(deadline)s jour ou moins :"
+msgstr[1] "Dans %(deadline)s jours ou moins :"
+
+#: pod/video/templates/videos/respite_dashboard.html pod/video/views.py
+msgid "My videos soon obsolete"
+msgstr "Mes vidéos bientôt obsolètes"
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid "No video is approaching its obsolescence date."
+msgstr "Aucune vidéo n'approche de sa date d'obsolescence."
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid "Obsolescence"
+msgstr "Obsolescence"
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid ""
+"The videos listed here are the ones you own and whose deletion date is "
+"approaching. They are grouped by deadline, as in the reminder mail."
+msgstr ""
+"Les vidéos listées ici sont celles dont vous êtes propriétaire et dont la "
+"date de suppression approche. Elles sont regroupées par échéance, comme dans"
+" le courriel de rappel."
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid "You can keep, archive or delete each of them with its action link."
+msgstr ""
+"Vous pouvez conserver, archiver ou supprimer chacune d'elles grâce à son "
+"lien d'action."
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid "Back to my videos"
+msgstr "Retour à mes vidéos"
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid "Videos soon obsolete, grouped by deadline"
+msgstr "Vidéos bientôt obsolètes, regroupées par échéance"
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid "Select the video “%(title)s”"
+msgstr "Sélectionner la vidéo « %(title)s »"
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid "Bulk actions on the selected videos"
+msgstr "Actions groupées sur les vidéos sélectionnées"
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid "Delete the %(counter)s selected video"
+msgid_plural "Delete the %(counter)s selected videos"
+msgstr[0] "Supprimer la %(counter)s vidéo sélectionnée"
+msgstr[1] "Supprimer les %(counter)s vidéos sélectionnées"
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid "Archive the %(counter)s selected video (if possible)"
+msgid_plural "Archive the %(counter)s selected videos (if possible)"
+msgstr[0] "Archiver la %(counter)s vidéo sélectionnée (si possible)"
+msgstr[1] "Archiver les %(counter)s vidéos sélectionnées (si possible)"
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid "Extend the %(counter)s selected video by %(days)s days"
+msgid_plural "Extend the %(counter)s selected videos by %(days)s days"
+msgstr[0] "Prolonger la %(counter)s vidéo sélectionnée de %(days)s jours"
+msgstr[1] "Prolonger les %(counter)s vidéos sélectionnées de %(days)s jours"
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid "Delete the %(counter)s selected videos"
+msgid_plural "Delete the %(counter)s selected videos"
+msgstr[0] "Supprimer la %(counter)s vidéo sélectionnée"
+msgstr[1] "Supprimer les %(counter)s vidéos sélectionnées"
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid ""
+"%(counter)s video will soon reach its deletion deadline and will be archived"
+" (unpublished) on the indicated dates."
+msgid_plural ""
+"%(counter)s videos will soon reach their deletion deadline and will be "
+"archived (unpublished) on the indicated dates."
+msgstr[0] ""
+"%(counter)s vidéo va bientôt atteindre sa date limite de suppression et sera"
+" archivée (dépubliée) à la date indiquée."
+msgstr[1] ""
+"%(counter)s vidéos vont bientôt atteindre leur date limite de suppression et"
+" seront archivées (dépubliées) aux dates indiquées."
+

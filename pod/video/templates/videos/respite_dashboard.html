@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block breadcrumbs %}{{ block.super }} <li class="breadcrumb-item"><a href="{% url 'video:dashboard' %}">{% trans "Dashboard" %}</a></li> <li class="breadcrumb-item active" aria-current="page">{% trans "My videos soon obsolete" %}</li>{% endblock %}
+
+{% block page_title %}{% trans "My videos soon obsolete" %}{% endblock %}
+
+{% block page_content %}
+  {% if nb_videos %}
+    <p>
+      {% blocktrans count counter=nb_videos %}{{ counter }} video will soon reach its deletion deadline and will be archived (unpublished) on the indicated dates.{% plural %}{{ counter }} videos will soon reach their deletion deadline and will be archived (unpublished) on the indicated dates.{% endblocktrans %}
+    </p>
+
+    {% if archiving_authorized or prolongation_granted or deletion_granted %}
+      <div class="d-flex flex-wrap gap-2 mb-3" role="group"
+           aria-label="{% trans "Bulk actions on the selected videos" %}"
+           id="respite-bulk-actions">
+        {% if archiving_authorized %}
+          <button type="button" class="btn btn-outline-primary"
+                  id="respite-bulk-archive" disabled
+                  data-action="archive">
+            {% blocktrans count counter=0 %}Archive the {{ counter }} selected video (if possible){% plural %}Archive the {{ counter }} selected videos (if possible){% endblocktrans %}
+          </button>
+        {% endif %}
+        {% if prolongation_granted %}
+          <button type="button" class="btn btn-outline-primary"
+                  id="respite-bulk-prolong" disabled
+                  data-action="prolong">
+            {% blocktrans count counter=0 with days=extend_respite_days %}Extend the {{ counter }} selected video by {{ days }} days{% plural %}Extend the {{ counter }} selected videos by {{ days }} days{% endblocktrans %}
+          </button>
+        {% endif %}
+        {% if deletion_granted %}
+          <button type="button" class="btn btn-outline-danger"
+                  id="respite-bulk-delete" disabled
+                  data-action="delete">
+            {% blocktrans count counter=0 %}Delete the {{ counter }} selected video{% plural %}Delete the {{ counter }} selected videos{% endblocktrans %}
+          </button>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <table class="table table-sm align-middle">
+      <caption class="visually-hidden">{% trans "Videos soon obsolete, grouped by deadline" %}</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="text-center">
+            <span class="visually-hidden">{% trans "Select" %}</span>
+          </th>
+          <th scope="col">{% trans "Video" %}</th>
+          <th scope="col">{% trans "Action" %}</th>
+        </tr>
+      </thead>
+      {% for group in video_groups %}
+        <tbody class="respite-group">
+          <tr class="table-light">
+            <td colspan="3" class="fw-bold">
+              <span class="d-block pt-2 border-top border-2">{{ group.label }}</span>
+            </td>
+          </tr>
+          {% for video in group.videos %}
+            <tr>
+              <td class="text-center">
+                <input type="checkbox" class="form-check-input mt-0"
+                       id="respite-video-{{ video.id }}"
+                       name="respite-video"
+                       value="{{ video.slug }}"
+                       aria-label="{% blocktrans with title=video.title %}Select the video “{{ title }}”{% endblocktrans %}">
+              </td>
+              <td>
+                <a href="{% url 'video:video' slug=video.slug %}" rel="noopener" target="_blank">
+                  <strong>{{ video.title }}</strong>
+                </a>
+                {% if video.owner != request.user %} {% trans "(additional owner)" %}{% endif %}
+                <div class="form-text mt-0">
+                  {% trans "Added on:" %} <strong>{{ video.date_added|date:"d/m/Y" }}</strong>
+                  &ndash;
+                  {% trans "Date to delete:" %} <strong>{{ video.date_delete|date:"d/m/Y" }}</strong>
+                </div>
+              </td>
+              <td>
+                <a href="{% url 'video:video_respite' slug=video.slug %}" class="btn btn-outline-primary btn-sm">
+                  {% trans "Choose an action for my video" %}
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p>{% trans "No video is approaching its obsolescence date." %}</p>
+  {% endif %}
+{% endblock page_content %}
+
+{% block more_script %}
+  <script>
+    // Update the bulk action buttons labels with the number of checked videos.
+    (() => {
+      const buttons = document.querySelectorAll("#respite-bulk-actions button");
+      const checkboxes = document.querySelectorAll('input[name="respite-video"]');
+      if (!buttons.length || !checkboxes.length) return;
+
+      // Labels for no, one and several selected videos. The templates are the
+      // same as the buttons above, so the translations are shared.
+      const labels = {
+        archive: [
+          "{% blocktrans count counter=0 %}Archive the {{ counter }} selected video (if possible){% plural %}Archive the {{ counter }} selected videos (if possible){% endblocktrans %}",
+          "{% blocktrans count counter=1 %}Archive the {{ counter }} selected video (if possible){% plural %}Archive the {{ counter }} selected videos (if possible){% endblocktrans %}",
+          "{% blocktrans count counter=nb_videos %}Archive the {{ counter }} selected videos (if possible){% plural %}Archive the {{ counter }} selected videos (if possible){% endblocktrans %}",
+        ],
+        prolong: [
+          "{% blocktrans count counter=0 with days=extend_respite_days %}Extend the {{ counter }} selected video by {{ days }} days{% plural %}Extend the {{ counter }} selected videos by {{ days }} days{% endblocktrans %}",
+          "{% blocktrans count counter=1 with days=extend_respite_days %}Extend the {{ counter }} selected video by {{ days }} days{% plural %}Extend the {{ counter }} selected videos by {{ days }} days{% endblocktrans %}",
+          "{% blocktrans count counter=nb_videos with days=extend_respite_days %}Extend the {{ counter }} selected videos by {{ days }} days{% plural %}Extend the {{ counter }} selected videos by {{ days }} days{% endblocktrans %}",
+        ],
+        delete: [
+          "{% blocktrans count counter=0 %}Delete the {{ counter }} selected video{% plural %}Delete the {{ counter }} selected videos{% endblocktrans %}",
+          "{% blocktrans count counter=1 %}Delete the {{ counter }} selected video{% plural %}Delete the {{ counter }} selected videos{% endblocktrans %}",
+          "{% blocktrans count counter=nb_videos %}Delete the {{ counter }} selected videos{% plural %}Delete the {{ counter }} selected videos{% endblocktrans %}",
+        ],
+      };
+
+      const refresh = () => {
+        const nb = document.querySelectorAll('input[name="respite-video"]:checked').length;
+        buttons.forEach((button) => {
+          const action = button.dataset.action;
+          const index = nb === 0 ? 0 : nb === 1 ? 1 : 2;
+          button.textContent = labels[action][index];
+          button.disabled = nb === 0;
+        });
+      };
+
+      checkboxes.forEach((checkbox) => checkbox.addEventListener("change", refresh));
+      refresh();
+    })();
+  </script>
+{% endblock more_script %}
+
+{% block page_aside %}
+  <div class="card card-body p-3">
+    <h2 class="card-title pod-card__title h4">
+      <i class="bi bi-hourglass-split" aria-hidden="true"></i>&nbsp;{% trans "Obsolescence" %}
+    </h2>
+    <p class="card-text">
+      {% trans "The videos listed here are the ones you own and whose deletion date is approaching. They are grouped by deadline, as in the reminder mail." %}
+    </p>
+    <p class="card-text form-text">
+      {% trans "You can keep, archive or delete each of them with its action link." %}
+    </p>
+    <p class="card-text">
+      <a href="{% url 'video:dashboard' %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>&nbsp;{% trans "Back to my videos" %}
+      </a>
+    </p>
+  </div>
+{% endblock page_aside %}

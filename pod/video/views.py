@@ -220,6 +220,9 @@ HIDE_USER_FILTER = getattr(settings, "HIDE_USER_FILTER", False)
 USE_TRANSCRIPTION = getattr(settings, "USE_TRANSCRIPTION", False)
 USE_OBSOLESCENCE = getattr(settings, "USE_OBSOLESCENCE", False)
 USE_RUNNER_MANAGER = getattr(settings, "USE_RUNNER_MANAGER", False)
+POD_ARCHIVE_AFFILIATION = getattr(settings, "POD_ARCHIVE_AFFILIATION", [])
+PROLONGATION_GRANTED = getattr(settings, "PROLONGATION_GRANTED", False)
+DELETION_GRANTED = getattr(settings, "DELETION_GRANTED", False)
 
 if USE_TRANSCRIPTION:
     from ..video_encode_transcript import transcript
@@ -771,6 +774,121 @@ def dashboard(request):
     data_context["error_message"] = error_message
 
     return render(request, "videos/dashboard.html", data_context)
+
+
+def get_obsolete_video_groups(user):
+    """Return the user's videos grouped by obsolescence period.
+
+    Videos are the ones the user owns or co-owns, on the current site, with a
+    deletion date between today and the highest ``WARN_DEADLINES``.
+
+    Each group is a dict with a ``label`` (same wording as the reminder mail,
+    e.g. "In 30 days, on 05/01/2027:"), its ``deadline`` in days and the
+    ``videos`` to be deleted in that period. Groups are ordered from the
+    furthest deadline to the nearest one, exactly as in the mail, so a video
+    deleted in 5 days appears in the group of the first deadline above it
+    (here 7 days) rather than in a group of its own.
+
+    Args:
+        user (User): the user whose videos are listed.
+
+    Returns:
+        list: the non-empty groups of obsolete videos.
+    """
+    today = date.today()
+    deadlines = sorted({int(deadline) for deadline in WARN_DEADLINES})
+    if not deadlines:
+        return []
+
+    highest_deadline = deadlines[-1]
+    videos = (
+        Video.objects.filter(
+            Q(owner=user) | Q(additional_owners=user),
+            sites=get_current_site(None),
+            date_delete__gte=today,
+            date_delete__lte=today + timedelta(days=highest_deadline),
+        )
+        .select_related("owner")
+        .distinct()
+        .order_by("date_delete", "title")
+    )
+
+    # Deadlines are sorted from the furthest to the nearest one.
+    groups = [
+        {"deadline": deadline, "label": get_deadline_label(deadline), "videos": []}
+        for deadline in sorted(deadlines)
+    ]
+
+    for video in videos:
+        days_left = (video.date_delete - today).days
+        # Nearest deadline above the deletion date (the last group otherwise).
+        group = next(
+            (group for group in groups if days_left <= group["deadline"]),
+            groups[-1],
+        )
+        group["videos"].append(video)
+
+    return [group for group in groups if group["videos"]]
+
+
+def get_deadline_label(step_day: int) -> str:
+    """Return the deadline label, using singular when needed."""
+    return ngettext(
+        "In %(deadline)s day:",
+        "In %(deadline)s days:",
+        step_day,
+    ) % {"deadline": step_day}
+
+
+@login_required(redirect_field_name="referrer")
+def respite_dashboard(request):
+    """
+    Render the dashboard listing the videos of the user soon obsolete.
+
+    Videos are grouped by obsolescence period, as in the reminder mail sent by
+    ``check_obsolete_videos``. The page is only available when the
+    obsolescence is enabled and the action page is offered to the users.
+    """
+    if not (USE_OBSOLESCENCE and ENABLE_PAGE_OBSO_MAIL):
+        messages.add_message(
+            request,
+            messages.ERROR,
+            _("This service is not available."),
+        )
+        return redirect("video:dashboard")
+
+    if RESTRICT_EDIT_VIDEO_ACCESS_TO_STAFF_ONLY and request.user.is_staff is False:
+        messages.add_message(
+            request,
+            messages.ERROR,
+            _("You are not allowed to access this page."),
+        )
+        return redirect("video:dashboard")
+
+    video_groups = get_obsolete_video_groups(request.user)
+    nb_videos = sum(len(group["videos"]) for group in video_groups)
+
+    # The archiving option is offered when the user's affiliation is allowed,
+    # as for the respite page (videos eligibility is checked when archiving).
+    owner = getattr(request.user, "owner", None)
+    user_affiliation = (getattr(owner, "affiliation", "") or "").strip()
+
+    return render(
+        request,
+        "videos/respite_dashboard.html",
+        {
+            "video_groups": video_groups,
+            "nb_videos": nb_videos,
+            "archiving_authorized": bool(
+                POD_ARCHIVE_AFFILIATION
+                and user_affiliation in POD_ARCHIVE_AFFILIATION
+            ),
+            "prolongation_granted": PROLONGATION_GRANTED,
+            "deletion_granted": DELETION_GRANTED,
+            "extend_respite_days": EXTEND_RESPITE_DAYS,
+            "page_title": _("My videos soon obsolete"),
+        },
+    )
 
 
 @login_required(redirect_field_name="referrer")

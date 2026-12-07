@@ -264,7 +264,7 @@ class ObsolescenceTestCase(TestCase):
         print("--->  test_get_user_aggregated_videos of ObsolescenceTestCase: OK")
 
     def test_get_deadline_label_date_and_singular(self):
-        """Check deadline label shows the date and uses singular for one day."""
+        """Check mail deadline label shows the date and uses singular for one day."""
         from pod.video.management.commands import check_obsolete_videos
 
         cmd = check_obsolete_videos.Command()
@@ -1173,3 +1173,333 @@ class ValidFormRespitTestCase(TestCase):
             os.remove("%s/%s.csv" % (settings.LOG_DIRECTORY, "archived"))
         except FileNotFoundError:
             pass
+
+
+class RespiteDashboardTestCase(TestCase):
+    """Test the dashboard listing the user's soon obsolete videos."""
+
+    fixtures = [
+        "initial_data.json",
+    ]
+
+    url = "/video/respite-dashboard/"
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="testuser", password="password123")
+        self.other_user = User.objects.create_user(
+            username="otheruser", password="password123"
+        )
+        self.site = Site.objects.get(id=1)
+
+        def make_video(title, owner, days_left):
+            video = Video.objects.create(
+                title=title,
+                owner=owner,
+                video="test.mp4",
+                type=Type.objects.get(id=1),
+            )
+            video.date_delete = date.today() + timedelta(days=days_left)
+            video.save(update_fields=["date_delete"])
+            video.sites.add(self.site)
+            return video
+
+        # With WARN_DEADLINES = [60, 30, 7]
+        self.video_60 = make_video("Video_60", self.user, 60)
+        self.video_45 = make_video("Video_45", self.user, 45)
+        self.video_5 = make_video("Video_5", self.user, 5)
+        self.video_2 = make_video("Video_2", self.user, 2)
+        self.video_today = make_video("Video_today", self.user, 0)
+        self.video_far = make_video("Video_far", self.user, 61)
+        self.video_other = make_video("Video_other", self.other_user, 5)
+
+        # A video the user is only an additional owner of.
+        self.video_additional = make_video("Video_additional", self.other_user, 20)
+        self.video_additional.additional_owners.add(self.user)
+
+    def get_group_videos(self):
+        """Return the groups of the current user, as lists of titles."""
+        from pod.video.views import get_obsolete_video_groups
+
+        return {
+            group["deadline"]: [video.title for video in group["videos"]]
+            for group in get_obsolete_video_groups(self.user)
+        }
+
+    def test_groups_videos_between_deadlines(self):
+        """Videos are grouped by the nearest deadline above their deletion date."""
+        groups = self.get_group_videos()
+        self.assertEqual(
+            {deadline: sorted(titles) for deadline, titles in groups.items()},
+            {
+                60: ["Video_45", "Video_60"],
+                30: ["Video_additional"],
+                7: ["Video_2", "Video_5", "Video_today"],
+            },
+        )
+
+    def test_videos_out_of_range_and_not_owned_are_excluded(self):
+        """Videos after the highest deadline or not owned by the user are excluded."""
+        groups = self.get_group_videos()
+        titles = [title for titles in groups.values() for title in titles]
+        self.assertNotIn("Video_far", titles)
+        self.assertNotIn("Video_other", titles)
+
+    @patch("pod.video.views.USE_OBSOLESCENCE", True)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_page_has_action_link_for_each_video(self):
+        """Each listed video links to its respite action page, as in the mail."""
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        for video in (
+            self.video_60,
+            self.video_45,
+            self.video_5,
+            self.video_additional,
+        ):
+            self.assertContains(
+                response, 'href="/video/respite/%s/"' % video.slug, count=1
+            )
+        self.assertNotContains(response, "/video/respite/%s/" % self.video_far.slug)
+        self.assertNotContains(response, "/video/respite/%s/" % self.video_other.slug)
+        self.assertContains(
+            response,
+            _("Choose an action for my video"),
+            count=response.context["nb_videos"],
+        )
+        # The action link is displayed as a button.
+        self.assertContains(
+            response,
+            '<a href="/video/respite/%s/" class="btn btn-outline-primary btn-sm">'
+            % self.video_5.slug,
+        )
+
+    @patch("pod.video.views.USE_OBSOLESCENCE", True)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_page_is_a_table_with_deadline_separators(self):
+        """Videos are listed one per row, separated by deadline groups."""
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "<table")
+        # Select, video and action columns.
+        self.assertContains(response, '<th scope="col"', count=3)
+
+        groups = response.context["video_groups"]
+        nb_videos = response.context["nb_videos"]
+        # Header row, one separator row per group and one row per video.
+        self.assertContains(response, "<tr", count=1 + len(groups) + nb_videos)
+        self.assertContains(response, '<tbody class="respite-group">', count=len(groups))
+        for group in groups:
+            self.assertContains(
+                response,
+                '<td colspan="3" class="fw-bold">\n              '
+                '<span class="d-block pt-2 border-top border-2">%s</span>'
+                % group["label"],
+            )
+
+        # Each video has its own checkbox and action button.
+        for video in (self.video_60, self.video_45, self.video_5, self.video_additional):
+            self.assertContains(response, 'id="respite-video-%s"' % video.id)
+            self.assertContains(response, 'value="%s"' % video.slug)
+            self.assertContains(
+                response,
+                'href="/video/respite/%s/" class="btn btn-outline-primary btn-sm"'
+                % video.slug,
+            )
+
+    @patch("pod.video.views.USE_OBSOLESCENCE", True)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_page_is_translated_in_french(self):
+        """The page title and the summary are translated for french users."""
+        self.client.force_login(self.user)
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "fr"
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Mes vidéos bientôt obsolètes")
+        # 6 videos are listed for this user: the plural form must be used.
+        self.assertContains(
+            response,
+            "6 vidéos vont bientôt atteindre leur date limite de suppression",
+        )
+        self.assertContains(response, _("Added on:"))
+        # "Date to delete:" is already translated for the respite pages.
+        self.assertContains(response, _("Date to delete:"))
+        self.assertContains(response, "Dans 7 jours ou moins :")
+        self.assertContains(response, "Choisir une action pour ma vidéo")
+        self.assertNotContains(response, "My videos soon obsolete")
+
+    @override_settings(LANGUAGE_CODE="en", USE_I18N=True)
+    @patch("pod.video.views.USE_OBSOLESCENCE", True)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_page_displays_videos_grouped_by_deadline(self):
+        """The page lists the user's videos with their dates."""
+        self.client.force_login(self.user)
+        with translation.override("en"):
+            self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
+            response = self.client.get(self.url)
+
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "Video_5")
+            self.assertContains(response, "Video_additional")
+            self.assertNotContains(response, "Video_far")
+            self.assertNotContains(response, "Video_other")
+            # Group labels come from the mail wording.
+            self.assertContains(response, "In 7 days:")
+            self.assertContains(response, "In 60 days:")
+            # Creation and deletion dates are displayed.
+            self.assertContains(
+                response, self.video_5.date_delete.strftime("%d/%m/%Y")
+            )
+            self.assertContains(
+                response, self.video_5.date_added.strftime("%d/%m/%Y")
+            )
+
+    @patch("pod.video.views.USE_OBSOLESCENCE", True)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_bulk_buttons_hidden_without_permissions(self):
+        """No bulk action button is displayed without the related settings."""
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'id="respite-bulk-actions"')
+        self.assertNotContains(response, 'id="respite-bulk-archive"')
+        self.assertNotContains(response, 'id="respite-bulk-prolong"')
+        self.assertNotContains(response, 'id="respite-bulk-delete"')
+
+    @patch("pod.video.views.POD_ARCHIVE_AFFILIATION", ["faculty"])
+    @patch("pod.video.views.USE_OBSOLESCENCE", True)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_archive_bulk_button_depends_on_affiliation(self):
+        """The archive button is only shown for allowed affiliations."""
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, 'id="respite-bulk-archive"')
+
+        self.user.owner.affiliation = "faculty"
+        self.user.owner.save()
+        response = self.client.get(self.url)
+        self.assertContains(response, 'id="respite-bulk-archive"')
+        # The label shows 0 until one is selected.
+        self.assertContains(response, "Archive the 0 selected video (if possible)")
+
+    @patch("pod.video.views.PROLONGATION_GRANTED", True)
+    @patch("pod.video.views.USE_OBSOLESCENCE", True)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_prolong_bulk_button_depends_on_setting(self):
+        """The prolong button is only shown when PROLONGATION_GRANTED is true."""
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'id="respite-bulk-prolong"')
+        self.assertContains(
+            response,
+            "Extend the 0 selected video by %s days" % EXTEND_RESPITE_DAYS,
+        )
+        self.assertNotContains(response, 'id="respite-bulk-archive"')
+        self.assertNotContains(response, 'id="respite-bulk-delete"')
+
+    @patch("pod.video.views.DELETION_GRANTED", True)
+    @patch("pod.video.views.USE_OBSOLESCENCE", True)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_delete_bulk_button_depends_on_setting(self):
+        """The delete button is only shown when DELETION_GRANTED is true."""
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'id="respite-bulk-delete"')
+        self.assertContains(response, "Delete the 0 selected video")
+        self.assertNotContains(response, 'id="respite-bulk-archive"')
+        self.assertNotContains(response, 'id="respite-bulk-prolong"')
+
+    @patch("pod.video.views.POD_ARCHIVE_AFFILIATION", ["faculty"])
+    @patch("pod.video.views.PROLONGATION_GRANTED", True)
+    @patch("pod.video.views.DELETION_GRANTED", True)
+    @patch("pod.video.views.USE_OBSOLESCENCE", True)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_bulk_button_label_is_translated(self):
+        """Bulk button labels are translated in french for 0, 1 and many videos."""
+        self.user.owner.affiliation = "faculty"
+        self.user.owner.save()
+        self.client.force_login(self.user)
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "fr"
+        response = self.client.get(self.url)
+
+        # The initial labels (nothing selected) use the singular form with 0.
+        self.assertContains(response, "Archiver la 0 vidéo sélectionnée (si possible)")
+        self.assertContains(
+            response,
+            "Prolonger la 0 vidéo sélectionnée de %s jours" % EXTEND_RESPITE_DAYS,
+        )
+        self.assertContains(response, "Supprimer la 0 vidéo sélectionnée")
+        # The JS templates provide the singular (1) and plural (many) forms,
+        # translated in french too.
+        self.assertContains(response, "Archiver la 1 vidéo sélectionnée (si possible)")
+        self.assertContains(response, "Archiver les 6 vidéos sélectionnées (si possible)")
+        self.assertContains(
+            response,
+            "Prolonger la 1 vidéo sélectionnée de %s jours" % EXTEND_RESPITE_DAYS,
+        )
+        self.assertContains(
+            response,
+            "Prolonger les 6 vidéos sélectionnées de %s jours" % EXTEND_RESPITE_DAYS,
+        )
+        self.assertContains(response, "Supprimer la 1 vidéo sélectionnée")
+        self.assertContains(response, "Supprimer les 6 vidéos sélectionnées")
+        self.assertContains(
+            response, "const index = nb === 0 ? 0 : nb === 1 ? 1 : 2;"
+        )
+
+    @patch("pod.video.views.USE_OBSOLESCENCE", True)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_page_without_video(self):
+        """The page tells the user when no video is obsolete."""
+        self.client.force_login(self.other_user)
+        Video.objects.filter(owner=self.other_user).update(
+            date_delete=date.today() + timedelta(days=400)
+        )
+        self.video_additional.delete()
+
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, _("No video is approaching its obsolescence date."))
+
+    def test_page_requires_authentication(self):
+        """Anonymous users are redirected to the login page."""
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/authentication_login/", response.url)
+
+    @patch("pod.video.views.USE_OBSOLESCENCE", True)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", False)
+    def test_page_unavailable_without_page_obso_mail(self):
+        """The page is not available when ENABLE_PAGE_OBSO_MAIL is false."""
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertRedirects(response, "/video/dashboard/")
+
+    @patch("pod.video.views.USE_OBSOLESCENCE", False)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_page_unavailable_without_obsolescence(self):
+        """The page is not available when USE_OBSOLESCENCE is false."""
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertRedirects(response, "/video/dashboard/")
+
+    @patch("pod.video.views.RESTRICT_EDIT_VIDEO_ACCESS_TO_STAFF_ONLY", True)
+    @patch("pod.video.views.USE_OBSOLESCENCE", True)
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_page_restricted_to_staff(self):
+        """Non staff users can not access the page when restricted to staff."""
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertRedirects(response, "/video/dashboard/")
+
+        self.user.is_staff = True
+        self.user.save()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)

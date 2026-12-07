@@ -39,6 +39,7 @@ from .views import (
     available_filter_by_type,
     available_filters,
     video_respite,
+    respite_dashboard,
     valid_form_respite,
     archive_and_download,
     go_archive,
@@ -62,6 +63,7 @@ urlpatterns = [
     ),
     path("add/", video_add, name="video_add"),
     path("edit/", video_edit, name="video_edit"),
+    path("respite-dashboard/", respite_dashboard, name="respite_dashboard"),
     re_path(r"^respite/(?P<slug>[\-\d\w]+)/$", video_respite, name="video_respite"),
     re_path(
         r"^valid/form/respite/(?P<slug>[\-\d\w]+)/$",
