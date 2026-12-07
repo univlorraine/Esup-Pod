@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pod\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 16:41+0000\n"
+"POT-Creation-Date: 2026-12-07 21:49+0000\n"
 "PO-Revision-Date: 2025-10-09 14:19+0200\n"
 "Last-Translator: obado <bado@unice.fr>\n"
 "Language-Team: \n"
@@ -186,6 +186,7 @@ msgstr ""
 #: pod/quiz/templates/quiz/create_edit_quiz.html
 #: pod/quiz/templates/quiz/video_quiz.html pod/recorder/models.py
 #: pod/video/models.py pod/video/templates/channel/channel.html
+#: pod/video/templates/videos/respite_dashboard.html
 #: pod/video/templates/videos/videos.html pod/video_encode_transcript/admin.py
 #: pod/video_encode_transcript/models.py
 msgid "Video"
@@ -930,6 +931,7 @@ msgstr ""
 #: pod/enrichment/templates/enrichment/group_enrichment.html
 #: pod/main/templates/navbar.html pod/quiz/templates/quiz/create_edit_quiz.html
 #: pod/video/templates/videos/add_video.html
+#: pod/video/templates/videos/respite_dashboard.html
 #: pod/video/templates/videos/video_access_tokens.html
 #: pod/video/templates/videos/video_collaborate.html
 #: pod/video/templates/videos/video_delete.html
@@ -2093,6 +2095,7 @@ msgid "List of dressings that I can apply to the video."
 msgstr ""
 
 #: pod/dressing/templates/video_dressing.html
+#: pod/video/templates/videos/respite_dashboard.html
 msgid "Select"
 msgstr ""
 
@@ -8820,6 +8823,7 @@ msgid "Archived videos:"
 msgstr ""
 
 #: pod/video/management/commands/check_obsolete_videos.py
+#: pod/video/templates/videos/respite_dashboard.html
 msgid "(additional owner)"
 msgstr ""
 
@@ -8878,6 +8882,8 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: pod/video/management/commands/check_obsolete_videos.py
+#: pod/video/templates/videos/respite_dashboard.html
+#: pod/video/tests/test_obsolescence.py
 msgid "Choose an action for my video"
 msgstr ""
 
@@ -9651,7 +9657,9 @@ msgstr ""
 #: pod/video/templates/videos/archive_download.html
 #: pod/video/templates/videos/archive_or_not.html
 #: pod/video/templates/videos/prolong_or_not.html
+#: pod/video/templates/videos/respite_dashboard.html
 #: pod/video/templates/videos/video_respite_choice.html
+#: pod/video/tests/test_obsolescence.py
 msgid "Date to delete:"
 msgstr ""
 
@@ -9980,6 +9988,109 @@ msgstr ""
 msgid "Extend"
 msgstr ""
 
+#: pod/video/templates/videos/respite_dashboard.html pod/video/views.py
+msgid "My videos soon obsolete"
+msgstr ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid ""
+"%(counter)s video will soon reach its deletion deadline and will be archived "
+"(unpublished) on the indicated dates."
+msgid_plural ""
+"%(counter)s videos will soon reach their deletion deadline and will be "
+"archived (unpublished) on the indicated dates."
+msgstr[0] ""
+msgstr[1] ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid "Bulk actions on the selected videos"
+msgstr ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid "Archive the %(counter)s selected video (if possible)"
+msgid_plural "Archive the %(counter)s selected videos (if possible)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid "Extend the %(counter)s selected video by %(days)s days"
+msgid_plural "Extend the %(counter)s selected videos by %(days)s days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid "Delete the %(counter)s selected video"
+msgid_plural "Delete the %(counter)s selected videos"
+msgstr[0] ""
+msgstr[1] ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid "Videos soon obsolete, grouped by deadline"
+msgstr ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid "Action"
+msgstr ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid "Select the video “%(title)s”"
+msgstr ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+#: pod/video/templates/videos/video-info.html
+#: pod/video/tests/test_obsolescence.py
+msgid "Added on:"
+msgstr ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+#: pod/video/tests/test_obsolescence.py
+msgid "No video is approaching its obsolescence date."
+msgstr ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid "Archive the %(counter)s selected videos (if possible)"
+msgid_plural "Archive the %(counter)s selected videos (if possible)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid "Extend the %(counter)s selected videos by %(days)s days"
+msgid_plural "Extend the %(counter)s selected videos by %(days)s days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+#, python-format
+msgid "Delete the %(counter)s selected videos"
+msgid_plural "Delete the %(counter)s selected videos"
+msgstr[0] ""
+msgstr[1] ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid "Obsolescence"
+msgstr ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid ""
+"The videos listed here are the ones you own and whose deletion date is "
+"approaching. They are grouped by deadline, as in the reminder mail."
+msgstr ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid "You can keep, archive or delete each of them with its action link."
+msgstr ""
+
+#: pod/video/templates/videos/respite_dashboard.html
+msgid "Back to my videos"
+msgstr ""
+
 #: pod/video/templates/videos/video-all-info.html
 msgid "Report the video"
 msgstr ""
@@ -10092,10 +10203,6 @@ msgstr ""
 
 #: pod/video/templates/videos/video-info.html
 msgid "Speaker(s):"
-msgstr ""
-
-#: pod/video/templates/videos/video-info.html
-msgid "Added on:"
 msgstr ""
 
 #: pod/video/templates/videos/video-info.html
@@ -10643,6 +10750,17 @@ msgstr ""
 
 #: pod/video/views.py
 msgid "Click on “Add a video” to start populating your dashboard."
+msgstr ""
+
+#: pod/video/views.py
+#, python-format
+msgid "In %(deadline)s day:"
+msgid_plural "In %(deadline)s days:"
+msgstr[0] ""
+msgstr[1] ""
+
+#: pod/video/views.py
+msgid "You are not allowed to access this page."
 msgstr ""
 
 #: pod/video/views.py
